@@ -2,18 +2,23 @@ from __future__ import annotations
 
 import pygame
 
-from constants import ACCENT, GRAY, HEIGHT, PANEL_BG, WHITE, WIDTH
+from constants import ACCENT, fmt_mass, GRAY, GREEN_COL, HEIGHT, PANEL_BG, RED_COL, WHITE, WIDTH
 from simulation import Simulation
 
 
 class HUD:
     """Heads-up display: control bar, speed readout, pause banner, tooltip."""
 
+    _CONS_W = 224
+    _CONS_H = 6 + 4 * 16 + 6  # 4 rows fixed; pre-allocate once
+
     def __init__(
         self, font: pygame.font.Font, small: pygame.font.Font
     ) -> None:
         self._font  = font
         self._small = small
+        self._cons_bg = pygame.Surface((self._CONS_W, self._CONS_H), pygame.SRCALPHA)
+        self._cons_bg.fill((10, 10, 30, 200))
 
     def draw(
         self,
@@ -24,6 +29,7 @@ class HUD:
         hover_idx: int | None,
     ) -> None:
         self._draw_bar(surf, sim, speed)
+        self._draw_conservation(surf, sim)
         if paused:
             self._draw_paused(surf)
         if not sim.bodies:
@@ -40,7 +46,7 @@ class HUD:
         pygame.draw.line(surf, ACCENT, (0, HEIGHT - 42), (WIDTH, HEIGHT - 42), 1)
 
         x = 14
-        for label in ("Left-click: add", "Right-click: delete",
+        for label in ("L-click: add / drag", "R-click: delete",
                       "Space: pause", "+ / -: speed", "C: clear"):
             s = self._small.render(label, True, GRAY)
             surf.blit(s, (x, HEIGHT - 27))
@@ -60,7 +66,37 @@ class HUD:
         surf.blit(hint, (WIDTH // 2 - hint.get_width() // 2, HEIGHT // 2 - 10))
 
     def _draw_tooltip(self, surf: pygame.Surface, body) -> None:
-        label = body.name if body.name else f"mass: {body.mass:,.0f}"
+        label = body.name if body.name else fmt_mass(body.mass)
         tip   = self._small.render(label, True, body.color)
         mx, my = pygame.mouse.get_pos()
         surf.blit(tip, (mx + 16, my - 22))
+
+    def _draw_conservation(self, surf: pygame.Surface, sim: Simulation) -> None:
+        """Top-left overlay showing total energy and angular momentum conservation."""
+        stats = sim.conservation_stats()
+        if stats is None:
+            return
+        E, dE, L, dL = stats
+
+        def drift_color(pct: float) -> tuple:
+            if abs(pct) < 0.1:
+                return GREEN_COL       # excellent conservation
+            if abs(pct) < 1.0:
+                return (255, 210, 60)  # acceptable drift
+            return RED_COL             # significant drift
+
+        rows = [
+            ("E",      f"{E:.4e}",    WHITE),
+            ("dE/E0",  f"{dE:+.5f}%", drift_color(dE)),
+            ("L",      f"{L:.4e}",    WHITE),
+            ("dL/L0",  f"{dL:+.5f}%", drift_color(dL)),
+        ]
+
+        lh  = 16
+        pad = 6
+        surf.blit(self._cons_bg, (10, 10))
+        pygame.draw.rect(surf, ACCENT, pygame.Rect(10, 10, self._CONS_W, self._CONS_H), 1)
+
+        for i, (label, value, color) in enumerate(rows):
+            y = 10 + pad + i * lh
+            surf.blit(self._small.render(f"{label}: {value}", True, color), (16, y))

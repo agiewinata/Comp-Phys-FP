@@ -1,7 +1,7 @@
 """
 Orbital mechanics helpers.
 
-compute_orbital_velocity  — CCW circular-orbit speed around the dominant body.
+compute_orbital_velocity  — Counter clockwise circular-orbit speed around the dominant body.
 make_solar_system         — populate a Simulation with the Sun + 8 planets.
 """
 
@@ -18,7 +18,7 @@ def compute_orbital_velocity(
     pos: tuple[int, int], bodies: list[Body]
 ) -> tuple[float, float]:
     """
-    Return the CCW circular-orbit velocity for a body placed at pos,
+    Return the Counter clockwise circular-orbit velocity for a body placed at pos,
     orbiting around the most massive body in the simulation.
 
     Uses the softening-corrected formula that matches the actual force law,
@@ -28,11 +28,13 @@ def compute_orbital_velocity(
         return 0.0, 0.0
 
     anchor = max(bodies, key=lambda b: b.mass)
+
     dx = pos[0] - anchor.pos[0]
     dy = pos[1] - anchor.pos[1]
     r  = math.hypot(dx, dy)
     if r < 1:
         return 0.0, 0.0
+
 
     GM = G * anchor.mass
     v  = math.sqrt(GM * r ** 2 / (r ** 2 + SOFTENING ** 2) ** 1.5)
@@ -86,12 +88,4 @@ def make_solar_system(sim: Simulation, cx: float, cy: float) -> None:
         body.name   = name
         body.color  = color
         body.radius = rad
-        sim.add(body)
-
-    # Zero net momentum so the centre of mass stays fixed on screen
-    total_m  = sum(b.mass for b in sim.bodies)
-    total_px = sum(b.mass * b.vel[0] for b in sim.bodies)
-    total_py = sum(b.mass * b.vel[1] for b in sim.bodies)
-    for b in sim.bodies:
-        b.vel[0] -= total_px / total_m
-        b.vel[1] -= total_py / total_m
+        sim.add(body)  # sim.add calls _rebalance_momentum internally

@@ -1,12 +1,26 @@
 from __future__ import annotations
 
 import colorsys
+import math
 import random
+from collections import deque
 
 import numpy as np
 import pygame
 
-from constants import TRAIL_LEN
+from constants import SIM_TO_KG, TRAIL_LEN
+
+def _radius_px(sim_mass: float) -> int:
+    """Visual radius for a body given its simulation-unit mass.
+
+    Uses a log₁₀ scale anchored to real physical masses via SIM_TO_KG:
+      Earth  (6e24 kg) → 5 px
+      Sun    (2e30 kg) → 20 px
+    """
+    kg = sim_mass * SIM_TO_KG
+    if kg <= 0:
+        return 4
+    return max(4, int(2.716 * math.log10(kg) - 62.29))
 
 
 def _rand_color() -> tuple[int, int, int]:
@@ -29,19 +43,18 @@ class Body:
         self.mass   = float(mass)
         self.name   = ""
         self.color  = _rand_color()
-        self.trail: list[tuple[int, int]] = []
-        self.radius = max(4, int(2.8 * mass ** (1.0 / 3.0)))
+        self.trail: deque[tuple[int, int]] = deque(maxlen=TRAIL_LEN)
+        self.radius = _radius_px(mass)
 
     def append_trail(self) -> None:
         self.trail.append((int(self.pos[0]), int(self.pos[1])))
-        if len(self.trail) > TRAIL_LEN:
-            self.trail.pop(0)
 
     def draw(self, surf: pygame.Surface) -> None:
+        """Draw orbital trail and body with glow onto surf."""
         n = len(self.trail)
         if n > 1:
             for i in range(1, n):
-                alpha = (i / n) * 0.65
+                alpha = (i / n) * 0.65  # fade older trail segments
                 c = (
                     max(0, int(self.color[0] * alpha)),
                     max(0, int(self.color[1] * alpha)),
