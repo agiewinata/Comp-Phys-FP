@@ -48,11 +48,12 @@ def make_solar_system(sim: Simulation, cx: float, cy: float) -> None:
     """
     Add the Sun and 8 planets to sim in stable counter-clockwise orbits.
 
-    Physics masses are scaled so Hill spheres don't overlap (Sun/Jupiter ≈ 1250:1,
-    close to the real 1048:1). Visual radii and colours are set independently of
-    physics mass so they look planet-appropriate on screen.
+    Physics masses use real Solar System values in M_E units.
+    Orbital radii are scaled for visual clarity (not AU scale).
+    Visual radii and colours are set independently so they look
+    planet-appropriate on the 1024-pixel canvas.
     """
-    M_SUN = 250.0
+    M_SUN = 333_000.0   # real solar mass in M_E (1 M_Sun ≈ 333 000 M_E)
     GM    = G * M_SUN
 
     sun        = Body(cx, cy, M_SUN)
@@ -61,16 +62,17 @@ def make_solar_system(sim: Simulation, cx: float, cy: float) -> None:
     sun.radius = 20
     sim.add(sun)
 
-    # (name, physics_mass, orbit_radius_px, colour_rgb, visual_radius_px)
+    # (name, mass_M_E, orbit_radius_px, colour_rgb, visual_radius_px)
+    # Masses are real Solar System values in Earth masses.
     planets = [
-        ("Mercury",  0.002,  55,  (170, 160, 150),  4),
-        ("Venus",    0.005,  82,  (220, 185, 100),  5),
-        ("Earth",    0.005, 110,  ( 60, 130, 220),  5),
-        ("Mars",     0.002, 150,  (205,  80,  45),  4),
-        ("Jupiter",  0.200, 215,  (200, 150,  80),  9),
-        ("Saturn",   0.150, 270,  (220, 195, 130),  7),
-        ("Uranus",   0.080, 315,  (100, 210, 220),  6),
-        ("Neptune",  0.080, 345,  ( 50, 100, 220),  6),
+        ("Mercury",   0.0553,  55,  (170, 160, 150),  4),
+        ("Venus",     0.815,   82,  (220, 185, 100),  5),
+        ("Earth",     1.0,    110,  ( 60, 130, 220),  5),
+        ("Mars",      0.107,  150,  (205,  80,  45),  4),
+        ("Jupiter", 317.8,    215,  (200, 150,  80),  9),
+        ("Saturn",   95.2,    270,  (220, 195, 130),  7),
+        ("Uranus",   14.5,    315,  (100, 210, 220),  6),
+        ("Neptune",  17.1,    345,  ( 50, 100, 220),  6),
     ]
 
     n = len(planets)

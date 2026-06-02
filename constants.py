@@ -1,18 +1,20 @@
 # ── Unit system ───────────────────────────────────────────────────────────────
-# This simulator uses a non-dimensionalised unit system chosen for visual
-# stability on a ~1000-pixel canvas:
+# This simulator uses pixel-scale distances with real Solar System mass ratios:
 #
 #   Mass:   1 sim unit = 1 M_E  (Earth mass, 5.972e24 kg)
+#           Sun = 333 000 M_E, Earth = 1 M_E, Jupiter = 317.8 M_E — real ratios.
 #           Displayed in M_E or M☉ for readability; physics uses sim units.
 #
-#   Length: 1 sim unit = 1 pixel (no separate length conversion)
+#   Length: 1 sim unit = 1 pixel.  Orbital radii are chosen for visual clarity
+#           (not AU scale), so 1 AU ≈ 110 px.
 #
 #   Time:   1 sim step = DT = 0.1 (dimensionless); FPS = 60 gives smooth motion.
+#           Earth's orbital period ≈ 206 steps ≈ 1.77 days/step.
 #
-#   G:      Set to 500 sim-units so that a 250 M_E "Sun" at screen centre
-#           produces stable orbits at 50–350 px radius with DT = 0.1.
-#           Derived from: v_circ² = GM/r  →  G = v²r/M, targeting ~2–5 px/step
-#           orbital speed at r ≈ 100 px with M_Sun = 250.
+#   G:      0.375 sim-units — chosen so G × M_Sun = 0.375 × 333 000 ≈ 125 000,
+#           matching the old G × M_Sun = 500 × 250 = 125 000. This preserves
+#           orbital speeds and visual stability while using real mass ratios.
+#           Derived from: G_new = G_old × M_old / M_new = 500 × 250 / 333 000.
 #
 #   SOFTENING: 8 px prevents the force singularity when bodies overlap and
 #              keeps the energy well-defined during close encounters.
@@ -41,13 +43,7 @@ def fmt_mass(sim_mass: float) -> str:
     return f"{earth:.3f} M_E"
 
 
-# ── Unit derivation ───────────────────────────────────────────────────────────
-# Earth orbit:  r_E = 110 px,  v_E = sqrt(GM * r_E² / (r_E²+ε²)^(3/2))
-#               T_E = 2π(r_E²+ε²)^(3/4) / sqrt(GM) ≈ 205.8 steps   (at DT=0.1)
-#               Real T_E = 365.25 days  →  1 step ≈ 1.77 days
-# Length:       1 AU = 1.496×10⁸ km = 110 px  →  1 px ≈ 1.36×10⁶ km ≈ 1/110 AU
-# ─────────────────────────────────────────────────────────────────────────────
-G         = 500.0
+G         = 0.375
 SOFTENING = 8.0
 DT        = 0.1
 TRAIL_LEN = 350

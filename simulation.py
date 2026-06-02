@@ -103,7 +103,6 @@ class Simulation:
         mass = np.array([b.mass for b in self.bodies])  # (n,)
 
         # Velocity Verlet (leapfrog): symplectic integrator.
-        # Conserves a shadow Hamiltonian H̃ = H + O(dt²), so energy oscillates
         # with bounded amplitude rather than drifting linearly as Euler does.
         acc0     = _compute_acc(pos, mass)
         vel_half = vel + 0.5 * acc0 * DT
@@ -190,9 +189,6 @@ class Simulation:
             v_esc     = math.sqrt(2.0 * G * m_total / r_contact)
 
             # Simplified Leinhardt & Stewart catastrophic disruption criterion.
-            # f_retain = 1 - Q_R/Q*_RD where Q_R = (1/2) mu_sym v_rel^2 is the
-            # specific impact KE and Q*_RD = v_esc^2/4 is the disruption threshold
-            # (half the specific gravitational binding energy of the merged body).
             mu_sym   = (m1 * m2) / (m_total ** 2)
             xi       = (v_rel / v_esc) ** 2 if v_esc > 0.0 else 0.0
             f_retain = max(0.1, 1.0 - 2.0 * mu_sym * xi)

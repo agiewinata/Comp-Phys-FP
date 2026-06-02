@@ -3,7 +3,6 @@ from __future__ import annotations
 import math
 import sys
 
-import numpy as np
 import pygame
 
 from body import Body, _radius_px
@@ -47,9 +46,9 @@ class App:
         # placement mode: user picks a position after entering mass
         self._placing_mass: float | None = None
 
-        # drag state
-        self._drag_idx:        int | None                 = None
-        self._drag_vel:        np.ndarray                 = np.zeros(2, dtype=np.float64)
+        # drag state — track by object reference so index shifts after merges don't
+        # cause the wrong body to be pinned to the mouse and cascade-deleted.
+        self._drag_body:       Body | None                = None
         self._drag_prev_mouse: tuple[float, float] | None = None
 
         make_solar_system(self._sim, WIDTH // 2, HEIGHT // 2)
@@ -85,7 +84,7 @@ class App:
 
             if self._dialog is not None:
                 if ev.type == pygame.MOUSEBUTTONUP and ev.button == 1:
-                    self._drag_idx = None
+                    self._drag_body = None
                 else:
                     self._handle_dialog_event(ev)
                 continue
@@ -161,25 +160,27 @@ class App:
             # 3. Click on an existing body → drag
             idx = self._sim.nearest(mx, my, threshold=30)
             if idx is not None:
-                self._drag_idx        = idx
-                self._drag_vel[:]     = 0
+                self._drag_body       = self._sim.bodies[idx]
                 self._drag_prev_mouse = (float(mx), float(my))
                 return
             # 4. Empty canvas → open mass dialog (crosshair at click position)
             self._dialog = MassDialog(self._font, self._small, ev.pos)
 
         elif ev.button == 3:
-            if self._drag_idx is not None:
+            if self._drag_body is not None:
                 return
             idx = self._sim.nearest(mx, my)
             if idx is not None:
                 self._sim.remove(idx)
 
     def _handle_mouse_up(self, ev: pygame.event.Event) -> None:
-        if ev.button == 1 and self._drag_idx is not None:
-            if 0 <= self._drag_idx < len(self._sim.bodies):
-                self._sim.bodies[self._drag_idx].vel[:] = self._drag_vel
-            self._drag_idx        = None
+        if ev.button == 1 and self._drag_body is not None:
+            if self._drag_body in self._sim.bodies:
+                b = self._drag_body
+                others = [body for body in self._sim.bodies if body is not b]
+                vx, vy = compute_orbital_velocity((int(b.pos[0]), int(b.pos[1])), others)
+                b.vel[:] = [vx, vy]
+            self._drag_body       = None
             self._drag_prev_mouse = None
 
     # ── update & render ───────────────────────────────────────────────
@@ -187,17 +188,12 @@ class App:
     def _update(self) -> None:
         mx, my = pygame.mouse.get_pos()
 
-        # Update drag velocity from mouse displacement (before physics runs)
-        if self._drag_idx is not None and 0 <= self._drag_idx < len(self._sim.bodies):
-            new_mouse = np.array([mx, my], dtype=np.float64)
-            if self._drag_prev_mouse is not None:
-                prev = np.array(self._drag_prev_mouse, dtype=np.float64)
-                self._drag_vel[:] = (new_mouse - prev) * 1.5
+        if self._drag_body is not None:
             self._drag_prev_mouse = (float(mx), float(my))
 
         self._hover_idx = (
             self._sim.nearest(mx, my, threshold=50)
-            if self._dialog is None and self._drag_idx is None
+            if self._dialog is None and self._drag_body is None
             and self._placing_mass is None else None
         )
         if not self._paused and self._dialog is None:
@@ -206,11 +202,15 @@ class App:
                 self._sim.step()
                 self._t_accum -= 1.0
 
-        # Pin dragged body to mouse AFTER physics (overrides gravity displacement)
-        if self._drag_idx is not None and 0 <= self._drag_idx < len(self._sim.bodies):
-            b = self._sim.bodies[self._drag_idx]
-            b.pos[:] = [mx, my]
-            b.vel[:] = 0
+        # Pin dragged body to mouse AFTER physics (overrides gravity displacement).
+        # Check by identity — if the body was merged during the step it's gone from
+        # the list and we clear drag state rather than pinning a different body.
+        if self._drag_body is not None:
+            if self._drag_body in self._sim.bodies:
+                self._drag_body.pos[:] = [mx, my]
+                self._drag_body.vel[:] = 0
+            else:
+                self._drag_body = None
 
     def _render(self) -> None:
         self._screen.fill(BG)
